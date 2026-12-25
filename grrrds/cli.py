@@ -13,9 +13,14 @@ import time
 import webbrowser
 from pathlib import Path
 
-from . import __version__, baseline, dashboard, demo, firstuse, guard, extensions, freshness, online, report, sample, setupcheck
+from . import __version__, baseline, dashboard, firstuse, guard, extensions, freshness, online, report, sample, setupcheck
 from .discover import discover
 from .rules import plain
+
+try:
+    from . import demo
+except ImportError:       # the plugins leave it out, because its made-up attacks look real to a security scan
+    demo = None
 
 WORDS = report.WORDS
 GUARD_SECONDS = 12       # less than the time that Claude Code allows
@@ -198,7 +203,8 @@ def _main(argv: list[str] | None) -> int:
     s.add_argument("--send", action="store_true", help="send now; the hourly job uses this")
     s.add_argument("--site", help=argparse.SUPPRESS)
     sub.add_parser("disconnect", help="stop sending, and delete this computer's results from the online dashboard")
-    sub.add_parser("demo", help="see it catch harmless fakes; touches none of your files")
+    if demo:
+        sub.add_parser("demo", help="see it catch harmless fakes; touches none of your files")
     a = p.parse_args(argv)
     state = a.state or a.home / ".grrrds"
 
