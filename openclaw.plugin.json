@@ -1,0 +1,17 @@
+{
+  "id": "grrrds",
+  "name": "Grrrds",
+  "version": "0.7.0",
+  "description": "Asks before a new skill or connector is used for the first time, and refuses ones with serious warning signs. Runs on your computer.",
+  "categories": [
+    "security"
+  ],
+  "activation": {
+    "onStartup": true
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  }
+}

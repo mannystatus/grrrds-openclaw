@@ -1,0 +1,39 @@
+{
+  "name": "grrrds-openclaw",
+  "version": "0.7.0",
+  "description": "Asks before a new skill or connector is used for the first time, and refuses ones with serious warning signs. Runs on your computer.",
+  "type": "module",
+  "author": "dotco.dev",
+  "homepage": "https://grrrds.com",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mannystatus/grrrds-openclaw.git"
+  },
+  "files": [
+    "index.js",
+    "run.py",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "openclaw.plugin.json",
+    "assets",
+    "grrrds"
+  ],
+  "peerDependencies": {
+    "openclaw": ">=2026.12.20"
+  },
+  "openclaw": {
+    "extensions": [
+      "./index.js"
+    ],
+    "compat": {
+      "pluginApi": ">=2026.12.20",
+      "minGatewayVersion": "2026.12.20"
+    },
+    "build": {
+      "openclawVersion": "2026.12.20",
+      "pluginSdkVersion": "2026.12.20"
+    }
+  }
+}
