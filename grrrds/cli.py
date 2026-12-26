@@ -4,6 +4,7 @@ import argparse
 import contextlib
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -95,12 +96,23 @@ def approve_what_is_here(home: Path, store: baseline.Store) -> None:
         print(f"{len(flagged)} are marked Stop or Check. See why with: {firstuse.COMMAND} scan --open")
 
 
+def throwaway(python: str = sys.executable) -> bool:
+    """Was this started with uvx or pipx run? Those copies get deleted later, and the guard or the hourly job would break."""
+    parts = Path(python).parts
+    return any(re.fullmatch(r"(?:archive|builds|environments)-v\d+", p) for p in parts) or ("pipx" in parts and any(p in parts for p in (".cache", "Caches", "Cache")))
+
+
+KEEP = "This is a temporary copy of Grrrds, so nothing was set up. Install it first: uv tool install grrrds (or pipx install grrrds)"
+
+
 def turn_guard_on(home: Path, state: Path) -> int:
+    if throwaway():
+        print(KEEP, file=sys.stderr)
+        return 2
     # -P: Claude Code runs this from inside your project. Without it, Python would run a project's own argparse.py or json.py.
     words = [sys.executable, "-P", "-m", "grrrds"]
     if subprocess.run([*words, "--version"], cwd=tempfile.gettempdir(), capture_output=True, timeout=30, check=False).returncode:
-        print("The guard isn't on: Python can't find Grrrds from other folders. Run the Setup task first (python3 dev.py setup), "
-              "then use .venv/bin/grrrds guard on.", file=sys.stderr)
+        print("The guard isn't on: Python can't find Grrrds from other folders. Install Grrrds again, then type: grrrds guard on", file=sys.stderr)
         return 2
     words += ["guard", "run"]
     path = guard.turn_on(home, subprocess.list2cmdline(words) if sys.platform == "win32" else shlex.join(words))
@@ -133,6 +145,9 @@ def online_dashboard(a, store: baseline.Store, state: Path) -> int:
             if not connect.saved(store):
                 connect.unschedule(a.home)
             return 0
+        if throwaway():
+            print(KEEP, file=sys.stderr)
+            return 2
         words = [sys.executable, "-P", "-m", "grrrds"]
         if a.home != Path.home():
             words += ["--home", str(a.home)]
