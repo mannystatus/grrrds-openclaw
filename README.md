@@ -19,7 +19,12 @@ Without Python it can't check anything, so it asks you about every action.
 
 ## Set up
 
-Install it, restart the Gateway, then approve what you already have in your own terminal. Use the folder that `openclaw plugins inspect grrrds` shows:
+Type these in your own terminal. OpenClaw asks you to confirm twice:
+
+    openclaw plugins install git:github.com/mannystatus/grrrds-openclaw
+    openclaw gateway restart
+
+Then approve what you already have. Use the install path that `openclaw plugins inspect grrrds` shows as FOLDER:
 
     python3 -I FOLDER/run.py scan
     python3 -I FOLDER/run.py trust --all
