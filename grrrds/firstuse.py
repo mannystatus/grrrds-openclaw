@@ -85,6 +85,31 @@ def find_skill(name: str, home: Path, cwd: str | None) -> list[Item]:
     return found
 
 
+def find_agent(name: str, home: Path, cwd: str | None) -> list[Item]:
+    """Every subagent file that this name could mean. The ones built into Claude Code have no file."""
+    owner, _, short = name.strip().rpartition(":")
+    wanted = short.lower()
+
+    def files(folder: Path) -> list[Path]:
+        out = []
+        for p in find_command_files(folder):
+            try:
+                with p.open("rb") as fh:
+                    m = re.search(r"^name:[ \t]*[\"']?([^\"'\r\n]{1,80})", fh.read(4000).decode("utf-8", "replace"), re.M)
+            except OSError:
+                m = None
+            if wanted in (p.stem.lower(), m.group(1).strip().lower() if m else ""):
+                out.append(p)
+        return out
+    if not wanted:
+        return []
+    if owner:
+        return [scan_command(p, "Claude Code plugin") for root in plugin_roots(home) if _plugin_name(root).lower() == owner.split(":")[0].lower()
+                for p in files(root / "agents")]
+    return [scan_command(p, app) for top, app in [(home, "Claude Code"), *((p, "Folder") for p in project_folders(cwd, home))]
+            for p in files(top / ".claude/agents")]
+
+
 def find_connector(tool: str, home: Path, cwd: str | None, salt: bytes) -> list[Item]:
     wanted = _norm(tool.split("__")[1])
     folders = project_folders(cwd, home)
@@ -133,7 +158,8 @@ def _points(item: Item) -> str:
 
 
 def _label(item: Item) -> str:
-    return f"{item.kind} “{plain(item.name)[:80]}”"
+    kind = "subagent" if item.kind == "skill" and item.path.endswith(".md") and "agents" in Path(item.path).parts else item.kind
+    return f"{kind} “{plain(item.name)[:80]}”"
 
 
 def look(event: dict, home: Path, store: Store) -> tuple[str, str, dict]:
@@ -154,6 +180,11 @@ def look(event: dict, home: Path, store: Store) -> tuple[str, str, dict]:
     elif tool.startswith("mcp__") and tool.count("__") >= 2:
         name = tool.split("__")[1]
         kind, found = "connector", find_connector(tool, home, cwd, store.salt())
+    elif tool in ("Agent", "Task"):
+        name, kind = str(given.get("subagent_type") or ""), "subagent"
+        found = find_agent(name, home, cwd)
+        if not found:         # built into Claude Code
+            return "", "", {}
     elif tool in ("Bash", "PowerShell", "Monitor"):
         name, kind = "", "skill"
         found = find_scripts(str(given.get("command") or ""), home, cwd)

@@ -14,7 +14,7 @@ import time
 import webbrowser
 from pathlib import Path
 
-from . import __version__, baseline, dashboard, firstuse, guard, extensions, freshness, online, report, sample, setupcheck
+from . import __version__, attacks, baseline, dashboard, firstuse, guard, extensions, freshness, online, report, sample, setupcheck
 from .discover import discover
 from .rules import plain
 
@@ -22,6 +22,10 @@ try:
     from . import demo
 except ImportError:       # the plugins leave it out, because its made-up attacks look real to a security scan
     demo = None
+try:
+    from . import preview
+except ImportError:      # the plugins leave this out too: it goes online
+    preview = None
 
 WORDS = report.WORDS
 GUARD_SECONDS = 12       # less than the time that Claude Code allows
@@ -35,12 +39,12 @@ def run_scan(home: Path, store: baseline.Store, extra: list[Path]):
     return items, gone
 
 
-def show(items, gone) -> None:
+def show(items, gone, preview=False) -> None:
     print(f"\n{report.headline(items)}  ({len(items)} checked)\n")
     for item in items:
         if item.verdict == "clear":
             continue
-        print(f"{WORDS[item.verdict].upper():6} {plain(item.name)}  [{report.KINDS[item.kind]}, {item.app}]  id {item.id}")
+        print(f"{WORDS[item.verdict].upper():6} {plain(item.name)}  [{report.KINDS[item.kind]}{'' if preview else f', {item.app}'}]" + ("" if preview else f"  id {item.id}"))
         for f in item.findings:
             if f.level != "info":
                 print(f"         - {f.title}" + (f"  ({plain(f.where)})" if f.where else ""))
@@ -50,7 +54,7 @@ def show(items, gone) -> None:
     if clear:
         print(f"\nNo known problems in {len(clear)}: " + ", ".join(plain(i.name) for i in clear[:12]) + (" …" if len(clear) > 12 else ""))
     waiting = sum(i.status == "new" and i.verdict != "danger" for i in items)
-    if waiting:
+    if waiting and not preview:
         print(f"\n{waiting} not approved yet. Once you recognize them: {firstuse.COMMAND} trust --all")
     if gone:
         print("No longer installed: " + ", ".join(plain(g["name"]) for g in gone))
@@ -204,6 +208,12 @@ def _main(argv: list[str] | None) -> int:
     s = sub.add_parser("guard", help="live protection for Claude Code")
     s.add_argument("action", choices=["on", "off", "run"])
     sub.add_parser("check", help="check self-hosted Hermes and OpenClaw setups for known vulnerabilities and risky settings")
+    if preview:
+        s = sub.add_parser("preview", help="check a skill from its GitHub or skills.sh link, before you install it")
+        s.add_argument("link")
+        s.add_argument("--online", action="store_true", help="download it from GitHub into a temporary folder; it's never run, and it's deleted after the check")
+    s = sub.add_parser("affected", help="look for traces of known attacks on AI skills")
+    s.add_argument("--json", action="store_true")
     s = sub.add_parser("updates", help="score how up to date this computer and its AI tools are")
     s.add_argument("--online", action="store_true", help="ask npm and GitHub for the newest versions; sends only the names of the AI tools")
     s.add_argument("--json", action="store_true")
@@ -269,6 +279,29 @@ def _main(argv: list[str] | None) -> int:
         results = setupcheck.check(a.home)
         print(setupcheck.text(results))
         return 1 if any(p["level"] == "high" for r in results for p in r["problems"]) else 0
+
+    if a.cmd == "preview":
+        if not a.online:
+            print(f"This downloads the project from GitHub, so GitHub sees the request. To go ahead, add --online:\n  {firstuse.COMMAND} preview {shlex.quote(a.link)} --online", file=sys.stderr)
+            return 2
+        try:
+            items, version, left_out = preview.check(a.link)
+        except preview.Problem as err:
+            print(err, file=sys.stderr)
+            return 2
+        if not items:
+            print("No skills or connectors were found there, so nothing was checked.", file=sys.stderr)
+            return 2
+        show(items, [], preview=True)
+        if left_out:
+            print(f"CHECK  {len(left_out)} links or oddly named files couldn't be checked: " + ", ".join(plain(n)[:80] for n in left_out[:5]) + "\n")
+        print(f"This is what's there now{f' (version {plain(version)[:12]})' if version else ''}. It can change later, so also run a scan after you install it. Nothing was installed.")
+        return 1 if any(i.verdict == "danger" for i in items) else 0
+
+    if a.cmd == "affected":
+        results = attacks.check(a.home, discover(a.home, [], store.salt()))
+        print(json.dumps({"checked": attacks.load()["checked"], "attacks": results}, indent=2) if a.json else attacks.text(results))
+        return 1 if any(r["found"] for r in results) else 0
 
     if a.cmd == "updates":
         latest, failed = online.newest() if a.online else ({}, [])
