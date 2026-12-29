@@ -127,6 +127,11 @@ def scan_extension(folder: Path, app: str, removed: dict | None = None, meta: di
     files, cut, native = _code_files(folder)
     seen, network, starts, secret, scrambled = 0, False, False, None, 0
     for rel, path in files:
+        if rules.is_key_file(path):           # a link that leads to one
+            item.parts[rel] = "not opened"
+            f = rules.unopened(rel)
+            add(f.rule, f.level, f.title, f.why, f.where)
+            continue
         try:
             data = path.read_bytes()
         except OSError:
@@ -175,6 +180,8 @@ def scan_extension(folder: Path, app: str, removed: dict | None = None, meta: di
 
     # Extensions can bring instructions for your AI. Those get the same check as a skill.
     for path in sorted(folder.rglob("*.md"))[:400]:
+        if rules.is_key_file(path):
+            continue
         if path.name.lower() == "skill.md" or re.search(r"\.(?:instructions|prompt|agent|chatmode)\.md$", path.name.lower()):
             try:
                 text = path.read_text("utf-8", "replace")[:1_000_000]

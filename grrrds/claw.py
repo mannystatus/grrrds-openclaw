@@ -107,7 +107,7 @@ def look(event: dict, places: Places, store: Store) -> tuple[str, str, dict]:
 def judge(event: dict, places: Places, store: Store) -> tuple[list[str], list[str]]:
     tool, given = str(event.get("tool") or ""), event.get("params") if isinstance(event.get("params"), dict) else {}
     name = "CodeMode" if event.get("kind") == "code_mode_exec" else NAMES.get(tool, f"mcp__{tool}" if "__" in tool else tool)
-    ask, notes = guard.judge({"tool_name": name, "tool_input": given, "session_id": event.get("session")}, places.home, store, check_changes=False)
+    ask, notes = guard.judge({"tool_name": name, "tool_input": given, "session_id": event.get("session")}, places.home, store)
     paths = [str(given.get("path") or given.get("file_path") or ""), *(str(p) for p in event.get("paths") or [])]
     if tool in ("write", "edit", "apply_patch") and any(OWN_SETTINGS.search(p) or p and _inside(places.workspace / p, places.config) for p in paths):
         ask.append(EDITS)

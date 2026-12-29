@@ -14,7 +14,7 @@ import time
 import webbrowser
 from pathlib import Path
 
-from . import __version__, attacks, baseline, dashboard, firstuse, guard, extensions, freshness, online, report, sample, setupcheck
+from . import __version__, attacks, baseline, claudecode, dashboard, firstuse, guard, extensions, freshness, online, report, sample, setupcheck
 from .discover import discover
 from .rules import plain
 
@@ -82,7 +82,7 @@ def approve_what_is_here(home: Path, store: baseline.Store) -> None:
     saved = store.baseline()
     print("Checking what you already have. The first time can take a minute or two.")
     items, _ = run_scan(home, store, [])
-    ours = {i.key for i in items if i.kind == "hook" and i.path == str(home / ".claude/settings.json") and i.key not in saved and guard.is_own(home, i)}
+    ours = {i.key for i in items if i.kind == "hook" and i.path == str(home / ".claude/settings.json") and i.key not in saved and claudecode.is_own(home, i)}
     baseline.trust([i for i in items if i.key in ours], saved)       # the guard's own entries, just added by you
     store.write("baseline.json", saved)
     new = [i for i in items if i.status == "new" and i.key not in ours]
@@ -119,7 +119,7 @@ def turn_guard_on(home: Path, state: Path) -> int:
         print("The guard isn't on: Python can't find Grrrds from other folders. Install Grrrds again, then type: grrrds guard on", file=sys.stderr)
         return 2
     words += ["guard", "run"]
-    path = guard.turn_on(home, subprocess.list2cmdline(words) if sys.platform == "win32" else shlex.join(words))
+    path = claudecode.turn_on(home, subprocess.list2cmdline(words) if sys.platform == "win32" else shlex.join(words))
     print(f"Guard is on. Added to {path} (a backup sits next to it).")
     approve_what_is_here(home, baseline.Store(state))
     print("\nRestart Claude Code to use it. From then on, anything new is checked before its first use.")
@@ -238,12 +238,12 @@ def _main(argv: list[str] | None) -> int:
             raw = sys.stdin.buffer.read().decode("utf-8", "replace")
 
             def give_up():
-                print(guard.too_slow(raw), flush=True)
+                print(claudecode.too_slow(raw), flush=True)
                 os._exit(0)
             timer = threading.Timer(GUARD_SECONDS, give_up)
             timer.daemon = True
             timer.start()
-            answer = guard.respond(raw, a.home, state)
+            answer = claudecode.respond(raw, a.home, state)
             timer.cancel()
             if answer:
                 print(answer)
@@ -251,7 +251,7 @@ def _main(argv: list[str] | None) -> int:
         try:
             if a.action == "on":
                 return turn_guard_on(a.home, state)
-            print("Guard is off." if guard.turn_off(a.home) else "Guard wasn't on.")
+            print("Guard is off." if claudecode.turn_off(a.home) else "Guard wasn't on.")
         except (ValueError, RecursionError):
             print(f"{a.home / '.claude' / 'settings.json'} can't be read, so nothing was changed. Fix that file, then try again.", file=sys.stderr)
             return 2

@@ -14,7 +14,7 @@ import re
 import time
 from pathlib import Path
 
-from . import baseline
+from . import baseline, rules
 from .baseline import Store
 from .discover import (Item, YamlError, _parse, find_command_files, find_skill_folders, plugin_of, plugin_roots, scan_command, scan_config,
                        scan_hooks, scan_plugin, scan_skill)
@@ -49,6 +49,8 @@ def _named(path: Path, wanted: str) -> bool:
     """Whether a skill folder goes by this name. Reads only the top of its main file."""
     if path.name.lower() == wanted:
         return True
+    if rules.is_key_file(path / "SKILL.md"):          # a link that leads to one
+        return False
     try:
         with (path / "SKILL.md").open("rb") as fh:
             head = fh.read(4000).decode("utf-8", "replace")
@@ -93,6 +95,8 @@ def find_agent(name: str, home: Path, cwd: str | None) -> list[Item]:
     def files(folder: Path) -> list[Path]:
         out = []
         for p in find_command_files(folder):
+            if rules.is_key_file(p):
+                continue
             try:
                 with p.open("rb") as fh:
                     m = re.search(r"^name:[ \t]*[\"']?([^\"'\r\n]{1,80})", fh.read(4000).decode("utf-8", "replace"), re.M)
