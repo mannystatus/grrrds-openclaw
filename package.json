@@ -1,6 +1,6 @@
 {
   "name": "grrrds-openclaw",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "Asks before a new skill or connector is used for the first time, and refuses ones with serious warning signs. Runs on your computer.",
   "type": "module",
   "author": "dotco.dev",
